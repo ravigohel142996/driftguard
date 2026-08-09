@@ -15,6 +15,7 @@ zerops:
       envVariables:
         PORT: 8000
         PYTHONPATH: /var/www/services/api/.dependency
+        DATABASE_URL: postgresql://${db_user}:${db_password}@${db_hostname}:${db_port}
       start: sh -c "cd services/api && python -m uvicorn main:app --host 0.0.0.0 --port $PORT"
 
   # ---------- WORKER ----------
@@ -33,6 +34,8 @@ zerops:
       envVariables:
         PORT: 8001
         PYTHONPATH: /var/www/services/worker/.dependency
+        DATABASE_URL: postgresql://${db_user}:${db_password}@${db_hostname}:${db_port}
+        CHAOS_URL: http://chaos:8002
       start: sh -c "cd services/worker && python -m uvicorn main:app --host 0.0.0.0 --port $PORT"
 
   # ---------- CHAOS ----------
