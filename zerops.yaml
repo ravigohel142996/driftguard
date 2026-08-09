@@ -1,0 +1,74 @@
+zerops:
+  # ---------- API ----------
+  - setup: api
+    build:
+      base: python@3.11
+      buildCommands:
+        - cd services/api && pip install --target=.dependency -r requirements.txt
+      deployFiles:
+        - ./
+    run:
+      base: python@3.11
+      ports:
+        - port: 8000
+          httpSupport: true
+      envVariables:
+        PORT: 8000
+        PYTHONPATH: /var/www/services/api/.dependency
+      start: sh -c "cd services/api && python -m uvicorn main:app --host 0.0.0.0 --port $PORT"
+
+  # ---------- WORKER ----------
+  - setup: worker
+    build:
+      base: python@3.11
+      buildCommands:
+        - cd services/worker && pip install --target=.dependency -r requirements.txt
+      deployFiles:
+        - ./
+    run:
+      base: python@3.11
+      ports:
+        - port: 8001
+          httpSupport: true
+      envVariables:
+        PORT: 8001
+        PYTHONPATH: /var/www/services/worker/.dependency
+      start: sh -c "cd services/worker && python -m uvicorn main:app --host 0.0.0.0 --port $PORT"
+
+  # ---------- CHAOS ----------
+  - setup: chaos
+    build:
+      base: python@3.11
+      buildCommands:
+        - cd services/chaos && pip install --target=.dependency -r requirements.txt
+      deployFiles:
+        - ./
+    run:
+      base: python@3.11
+      ports:
+        - port: 8002
+          httpSupport: true
+      envVariables:
+        PORT: 8002
+        PYTHONPATH: /var/www/services/chaos/.dependency
+      start: sh -c "cd services/chaos && python -m uvicorn main:app --host 0.0.0.0 --port $PORT"
+
+  # ---------- WEB ----------
+  - setup: web
+    build:
+      base: nodejs@20
+      buildCommands:
+        - cd services/web && npm install --omit=dev
+      deployFiles:
+        - ./
+    run:
+      base: nodejs@20
+      ports:
+        - port: 3000
+          httpSupport: true
+      envVariables:
+        PORT: 3000
+      start: sh -c "cd services/web && node server.js"
+
+
+

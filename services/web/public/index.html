@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>DriftGuard – AI Incident Diagnosis Copilot</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    /* ==========================================================================
+       DriftGuard Dark Theme & Modern Storyboard CSS
+       ========================================================================== */
+    :root {
+      --bg-main: #0b0f19;
+      --bg-card: #111827;
+      --bg-card-hover: #1f2937;
+      --bg-subtle: #1e293b;
+      --border-color: #374151;
+      --border-highlight: #4b5563;
+
+      --text-primary: #f9fafb;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+
+      --accent-blue: #3b82f6;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-purple: #8b5cf6;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Navigation Header */
+    header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #ffffff;
+      font-size: 1.1rem;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.4);
+    }
+
+    .brand-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      background-color: var(--bg-subtle);
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+    }
+
+    .header-config {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .input-group {
+      display: flex;
+      align-items: center;
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.25rem 0.5rem;
+      gap: 0.5rem;
+    }
+
+    .input-group label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .input-group input {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-family: var(--font-mono);
+      width: 220px;
+      outline: none;
+    }
+
+    .btn-sm {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.35rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-sm:hover {
+      background-color: var(--border-color);
+      border-color: var(--border-highlight);
+    }
+
+    /* Main Container Grid */
+    .app-container {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Sidebar: Incidents List */
+    .sidebar {
+      background-color: var(--bg-card);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sidebar-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    .incidents-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .incident-card {
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .incident-card:hover {
+      border-color: var(--border-highlight);
+      background-color: var(--bg-card-hover);
+    }
+
+    .incident-card.active {
+      border-color: var(--accent-cyan);
+      background-color: #0f273d;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.15);
+    }
+
+    .incident-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .incident-id {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+    }
+
+    .incident-service {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .incident-card-time {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Badges & Status Pills */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .status-open, .status-detected {
+      background-color: rgba(244, 63, 94, 0.15);
+      color: var(--accent-rose);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+    }
+
+    .status-diagnosing {
+      background-color: rgba(245, 158, 11, 0.15);
+      color: var(--accent-amber);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .status-proposed {
+      background-color: rgba(59, 130, 246, 0.15);
+      color: var(--accent-blue);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+
+    .status-approved {
+      background-color: rgba(139, 92, 246, 0.15);
+      color: var(--accent-purple);
+      border: 1px solid rgba(139, 92, 246, 0.3);
+    }
+
+    .status-verified, .status-resolved {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: var(--accent-emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .status-rejected, .status-diagnosis_failed {
+      background-color: rgba(107, 114, 128, 0.2);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+    }
+
+    /* Main Content Storyboard */
+    .main-content {
+      overflow-y: auto;
+      padding: 1.5rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-muted);
+      gap: 1rem;
+      text-align: center;
+    }
+
+    .empty-state-icon {
+      font-size: 3rem;
+      opacity: 0.5;
+    }
+
+    .detail-header {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .detail-header-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .detail-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .detail-meta {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 1.5rem;
+    }
+
+    .sse-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      color: var(--accent-emerald);
+      font-weight: 600;
+      background-color: rgba(16, 185, 129, 0.1);
+      padding: 0.3rem 0.7rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background-color: var(--accent-emerald);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--accent-emerald);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    /* Vertical Timeline Container */
+    .timeline {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      padding-left: 2rem;
+    }
+
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 11px;
+      top: 24px;
+      bottom: 24px;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--border-color), var(--border-highlight));
+    }
+
+    /* Timeline Step Node & Card */
+    .timeline-node {
+      position: relative;
+    }
+
+    .node-icon {
+      position: absolute;
+      left: -2rem;
+      top: 1.25rem;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background-color: var(--bg-card);
+      border: 2px solid var(--border-highlight);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      z-index: 2;
+      box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    }
+
+    .node-icon.active {
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.4);
+    }
+
+    .node-icon.success {
+      border-color: var(--accent-emerald);
+      color: var(--accent-emerald);
+    }
+
+    .node-icon.danger {
+      border-color: var(--accent-rose);
+      color: var(--accent-rose);
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.65rem;
+    }
+
+    .card-title-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Progress bar for confidence */
+    .confidence-meter {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background-color: var(--bg-main);
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-bar-bg {
+      flex: 1;
+      height: 8px;
+      background-color: var(--bg-subtle);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-emerald));
+      border-radius: 9999px;
+      transition: width 0.4s ease;
+    }
+
+    /* Code blocks / Diff viewer */
+    pre, code {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    pre {
+      background-color: #090d16;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      overflow-x: auto;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .diff-block {
+      background-color: #060911;
+      border-left: 4px solid var(--accent-blue);
+    }
+
+    /* Blast Radius Badges */
+    .blast-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.25rem 0.6rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .blast-low {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: var(--accent-emerald);
+    }
+
+    .blast-medium {
+      background-color: rgba(245, 158, 11, 0.15);
+      color: var(--accent-amber);
+    }
+
+    .blast-high {
+      background-color: rgba(244, 63, 94, 0.15);
+      color: var(--accent-rose);
+    }
+
+    /* Action Buttons */
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 0.5rem;
+    }
+
+    .btn-action {
+      flex: 1;
+      padding: 0.75rem 1.25rem;
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .btn-approve {
+      background-color: var(--accent-emerald);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-approve:hover {
+      background-color: #059669;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-reject {
+      background-color: var(--bg-subtle);
+      color: var(--accent-rose);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+    }
+
+    .btn-reject:hover {
+      background-color: rgba(244, 63, 94, 0.1);
+      border-color: var(--accent-rose);
+    }
+
+    .btn-action:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-logo">D</div>
+      <div>
+        <div class="brand-title">DriftGuard</div>
+      </div>
+      <span class="brand-subtitle">Zerops Incident Copilot</span>
+    </div>
+
+    <div class="header-config">
+      <div class="input-group">
+        <label for="api-url-input">API URL:</label>
+        <input type="text" id="api-url-input" placeholder="http://localhost:8000" />
+      </div>
+      <button class="btn-sm" onclick="saveApiUrl()">Save</button>
+      <button class="btn-sm" onclick="fetchIncidents()">🔄 Refresh</button>
+    </div>
+  </header>
+
+  <!-- App Main Grid -->
+  <div class="app-container">
+    <!-- Sidebar: List of Incidents -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Incidents</span>
+        <span id="incidents-count" class="brand-subtitle">0</span>
+      </div>
+      <div id="incidents-list" class="incidents-list">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+
+    <!-- Main Content: Selected Incident Storyboard -->
+    <div id="main-content" class="main-content">
+      <div class="empty-state">
+        <div class="empty-state-icon">🛡️</div>
+        <h3>No Incident Selected</h3>
+        <p>Select an incident from the sidebar to inspect the live diagnosis and remediation timeline.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================================================
+    // DriftGuard Web Application Logic (Vanilla JS, Dependency-Free)
+    // ==========================================================================
+
+    let selectedIncidentId = null;
+    let eventSource = null;
+
+    // Resolve configured API URL
+    function getApiUrl() {
+      const saved = localStorage.getItem("driftguard_api_url");
+      if (saved) return saved.replace(/\/$/, "");
+
+      if (window.location.hostname) {
+        if (window.location.port === "3000") {
+          return `${window.location.protocol}//${window.location.hostname}:8000`;
+        }
+        return window.location.origin;
+      }
+      return "http://localhost:8000";
+    }
+
+    function saveApiUrl() {
+      const val = document.getElementById("api-url-input").value.trim();
+      if (val) {
+        localStorage.setItem("driftguard_api_url", val);
+        alert("API URL updated: " + val);
+        fetchIncidents();
+      }
+    }
+
+    // Initialize UI on load
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("api-url-input").value = getApiUrl();
+      fetchIncidents();
+      // Auto refresh list every 12 seconds
+      setInterval(fetchIncidents, 12000);
+    });
+
+    // Fetch list of incidents
+    async function fetchIncidents() {
+      const apiUrl = getApiUrl();
+      const listEl = document.getElementById("incidents-list");
+
+      try {
+        const res = await fetch(`${apiUrl}/incidents`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        document.getElementById("incidents-count").innerText = data.length;
+
+        if (data.length === 0) {
+          listEl.innerHTML = `
+            <div style="padding:1.5rem 1rem; text-align:center; color:var(--text-muted); font-size:0.85rem;">
+              <div style="font-size:1.5rem; margin-bottom:0.5rem;">🟢</div>
+              <div>No incidents recorded.</div>
+              <div style="font-size:0.75rem; margin-top:0.35rem; color:var(--text-secondary);">Systems operating normally.</div>
+            </div>
+          `;
+          if (!selectedIncidentId) {
+            renderGlobalEmptyState();
+          }
+          return;
+        }
+
+        listEl.innerHTML = data.map(inc => {
+          const isActive = inc.id === selectedIncidentId ? "active" : "";
+          const statusClass = `status-${inc.status}`;
+          const timeStr = new Date(inc.detected_at).toLocaleTimeString();
+          return `
+            <div class="incident-card ${isActive}" onclick="selectIncident(${inc.id})">
+              <div class="incident-card-header">
+                <span class="incident-id">#${inc.id}</span>
+                <span class="status-badge ${statusClass}">${inc.status}</span>
+              </div>
+              <div class="incident-service">${escapeHtml(inc.service_name)}</div>
+              <div class="incident-card-time">Detected: ${timeStr}</div>
+            </div>
+          `;
+        }).join("");
+
+        // Auto-select newest incident if none selected
+        if (!selectedIncidentId && data.length > 0) {
+          selectIncident(data[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to fetch incidents:", err);
+        listEl.innerHTML = `
+          <div style="padding:1rem; color:var(--accent-rose); font-size:0.82rem; background:rgba(244,63,94,0.08); border-radius:var(--radius-md); margin:0.5rem; border:1px solid rgba(244,63,94,0.2);">
+            ⚠️ Cannot connect to API at <code>${escapeHtml(apiUrl)}</code>.<br/>
+            <span style="font-size:0.75rem; color:var(--text-secondary); margin-top:0.35rem; display:block;">Check if API service is running and API URL is correct above.</span>
+          </div>
+        `;
+      }
+    }
+
+    function renderGlobalEmptyState() {
+      const mainEl = document.getElementById("main-content");
+      mainEl.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">🛡️</div>
+          <h2 style="font-weight:800; color:var(--text-primary);">All Systems Operational</h2>
+          <p style="max-width:500px; line-height:1.5; color:var(--text-secondary);">
+            DriftGuard's continuous monitoring worker loop is active. No incidents are currently detected.
+          </p>
+          <div style="margin-top:1.5rem; padding:1.25rem; background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-lg); max-width:520px; text-align:left;">
+            <div style="font-size:0.85rem; font-weight:700; color:var(--accent-cyan); margin-bottom:0.5rem;">
+              ⚡ DEMO FAULT INJECTION CONTROLS
+            </div>
+            <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
+              Trigger a failure in the chaos service (<code>/simulated-app</code>) to observe real-time detection, AI diagnosis, and auto-remediation:
+            </p>
+            <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+              <button class="btn-sm" style="background:var(--accent-rose); color:#fff; border:none;" onclick="triggerChaos('env-break')">
+                Trigger env-break (500)
+              </button>
+              <button class="btn-sm" style="background:var(--accent-amber); color:#000; border:none;" onclick="triggerChaos('crash-loop')">
+                Trigger crash-loop (500)
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function triggerChaos(failureType) {
+      const chaosUrl = getApiUrl().replace(":8000", ":8002");
+      try {
+        const res = await fetch(`${chaosUrl}/trigger/${failureType}`, { method: "POST" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        alert(`Injected ${failureType}! DriftGuard worker will detect it on the next 10s poll cycle.`);
+        setTimeout(fetchIncidents, 2000);
+      } catch (err) {
+        alert(`Fault injection call failed: ${err.message}. Make sure Chaos service port 8002 is accessible.`);
+      }
+    }
+
+    // Select and load incident details
+    function selectIncident(id) {
+      selectedIncidentId = id;
+      fetchIncidents(); // re-render sidebar active state
+      fetchIncidentDetail(id);
+      subscribeToIncidentSSE(id);
+    }
+
+    // Subscribe to SSE stream for live updates
+    function subscribeToIncidentSSE(id) {
+      if (eventSource) {
+        eventSource.close();
+      }
+
+      const streamUrl = `${getApiUrl()}/incidents/${id}/stream`;
+      eventSource = new EventSource(streamUrl);
+
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          console.log("[SSE Update]", data);
+          // Auto refresh detail cards when status changes
+          fetchIncidentDetail(id);
+          fetchIncidents();
+
+          if (["verified", "rejected", "resolved", "closed", "diagnosis_failed"].includes(data.status)) {
+            eventSource.close();
+          }
+        } catch (e) {
+          console.error("SSE parse error", e);
+        }
+      };
+
+      eventSource.onerror = (err) => {
+        console.warn("SSE disconnected", err);
+        eventSource.close();
+      };
+    }
+
+    // Fetch full detail for an incident
+    async function fetchIncidentDetail(id) {
+      const apiUrl = getApiUrl();
+      const mainEl = document.getElementById("main-content");
+
+      try {
+        const res = await fetch(`${apiUrl}/incidents/${id}`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        renderIncidentStoryboard(data);
+      } catch (err) {
+        console.error("Failed to fetch incident detail:", err);
+        mainEl.innerHTML = `<div class="empty-state"><div style="color:var(--accent-rose)">Failed to load incident #${id}: ${err.message}</div></div>`;
+      }
+    }
+
+    // Render the Storyboard Vertical Timeline
+    function renderIncidentStoryboard(inc) {
+      const mainEl = document.getElementById("main-content");
+      const statusClass = `status-${inc.status}`;
+      const detectedTime = new Date(inc.detected_at).toLocaleString();
+
+      // Render Cards
+      const evidenceCard = renderEvidenceCard(inc.evidence || []);
+      const diagnosisCard = renderDiagnosisCard(inc.diagnosis, inc.status);
+      const fixCard = renderProposedFixCard(inc.proposed_fix, inc.id, inc.status);
+      const verificationCard = renderVerificationCard(inc.verification, inc.status, inc.resolved_at);
+
+      mainEl.innerHTML = `
+        <!-- Storyboard Header -->
+        <div class="detail-header">
+          <div class="detail-header-info">
+            <div class="detail-title">
+              Incident #${inc.id}
+              <span class="status-badge ${statusClass}">${inc.status}</span>
+            </div>
+            <div class="detail-meta">
+              <span>Service: <strong>${escapeHtml(inc.service_name)}</strong></span>
+              <span>Detected: ${detectedTime}</span>
+            </div>
+          </div>
+          <div class="sse-indicator">
+            <div class="pulse-dot"></div>
+            <span>LIVE STREAM</span>
+          </div>
+        </div>
+
+        <!-- Vertical Timeline Cards -->
+        <div class="timeline">
+          <!-- Step 1: Detected -->
+          <div class="timeline-node">
+            <div class="node-icon danger">🚨</div>
+            <div class="card">
+              <div class="card-title">
+                <div class="card-title-left">
+                  <span>1. Incident Detected</span>
+                </div>
+                <span style="font-size:0.75rem; color:var(--text-muted);">${detectedTime}</span>
+              </div>
+              <p style="font-size:0.9rem; color:var(--text-secondary);">
+                Health check monitor detected abnormal response from <code>${escapeHtml(inc.service_name)}</code>. Triggered automated diagnosis workflow.
+              </p>
+            </div>
+          </div>
+
+          <!-- Step 2: Evidence -->
+          <div class="timeline-node">
+            <div class="node-icon active">🔍</div>
+            ${evidenceCard}
+          </div>
+
+          <!-- Step 3: Diagnosis -->
+          <div class="timeline-node">
+            <div class="node-icon ${inc.diagnosis ? 'success' : 'active'}">🧠</div>
+            ${diagnosisCard}
+          </div>
+
+          <!-- Step 4: Proposed Fix -->
+          <div class="timeline-node">
+            <div class="node-icon ${inc.proposed_fix ? 'active' : ''}">🛠️</div>
+            ${fixCard}
+          </div>
+
+          <!-- Step 5: Verification -->
+          <div class="timeline-node">
+            <div class="node-icon ${inc.verification && inc.verification.passed ? 'success' : ''}">✅</div>
+            ${verificationCard}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEvidenceCard(evidenceList) {
+      if (!evidenceList || evidenceList.length === 0) {
+        return `
+          <div class="card">
+            <div class="card-title">2. Collected Signals & Evidence</div>
+            <p style="font-size:0.85rem; color:var(--text-muted)">Collecting logs and HTTP telemetry signals...</p>
+          </div>
+        `;
+      }
+
+      const rowsHtml = evidenceList.map(ev => `
+        <div style="margin-bottom:0.75rem;">
+          <div style="font-size:0.78rem; font-weight:700; color:var(--accent-cyan); margin-bottom:0.25rem;">
+            Source: ${escapeHtml(ev.source)} (${new Date(ev.timestamp).toLocaleTimeString()})
+          </div>
+          <pre><code>${escapeHtml(ev.content)}</code></pre>
+        </div>
+      `).join("");
+
+      return `
+        <div class="card">
+          <div class="card-title">2. Collected Signals & Evidence</div>
+          ${rowsHtml}
+        </div>
+      `;
+    }
+
+    function renderDiagnosisCard(diag, status) {
+      if (!diag) {
+        const isFailed = status === 'diagnosis_failed';
+        return `
+          <div class="card">
+            <div class="card-title">3. AI Root Cause Diagnosis</div>
+            <p style="font-size:0.85rem; color:${isFailed ? 'var(--accent-rose)' : 'var(--accent-amber)'}">
+              ${isFailed ? '❌ AI Diagnosis failed or timed out.' : '⏳ AI Copilot analyzing evidence with Claude...'}
+            </p>
+          </div>
+        `;
+      }
+
+      const confidenceVal = Math.min(Math.max(parseFloat(diag.confidence) || 0, 0), 100);
+
+      return `
+        <div class="card">
+          <div class="card-title">
+            <div class="card-title-left">
+              <span>3. AI Root Cause Diagnosis</span>
+            </div>
+            <span style="font-size:0.75rem; color:var(--text-muted);">${new Date(diag.created_at).toLocaleTimeString()}</span>
+          </div>
+
+          <div>
+            <div style="font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:0.35rem;">ROOT CAUSE:</div>
+            <div style="font-size:1.05rem; font-weight:700; color:var(--accent-rose);">${escapeHtml(diag.root_cause)}</div>
+          </div>
+
+          <div class="confidence-meter">
+            <span style="font-size:0.8rem; font-weight:700; color:var(--text-secondary);">CONFIDENCE:</span>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" style="width: ${confidenceVal}%;"></div>
+            </div>
+            <span style="font-weight:800; font-size:0.9rem; color:var(--accent-emerald);">${confidenceVal}%</span>
+          </div>
+
+          <div>
+            <div style="font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:0.35rem;">REASONING:</div>
+            <p style="font-size:0.9rem; color:var(--text-primary); line-height:1.5; background:var(--bg-main); padding:0.85rem; border-radius:var(--radius-md); border:1px solid var(--border-color);">
+              ${escapeHtml(diag.reasoning)}
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProposedFixCard(fix, incidentId, incidentStatus) {
+      if (!fix) {
+        return `
+          <div class="card">
+            <div class="card-title">4. Proposed Remediation & Action</div>
+            <p style="font-size:0.85rem; color:var(--text-muted)">Awaiting AI diagnosis to generate remediation patch...</p>
+          </div>
+        `;
+      }
+
+      const blastClass = `blast-${(fix.blast_radius || 'medium').toLowerCase()}`;
+      const showButtons = (incidentStatus === 'proposed' || fix.status === 'pending');
+
+      return `
+        <div class="card">
+          <div class="card-title">
+            <div class="card-title-left">
+              <span>4. Proposed Remediation & Action</span>
+            </div>
+            <span class="blast-badge ${blastClass}">Blast Radius: ${escapeHtml(fix.blast_radius)}</span>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:0.85rem; color:var(--text-secondary);">Fix Type: <strong>${escapeHtml(fix.fix_type)}</strong></span>
+            <span class="status-badge status-${fix.status}">Fix Status: ${fix.status}</span>
+          </div>
+
+          <div>
+            <div style="font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:0.35rem;">CONFIGURATION / PATCH DIFF:</div>
+            <pre class="diff-block"><code>${escapeHtml(fix.diff)}</code></pre>
+          </div>
+
+          ${showButtons ? `
+            <div class="action-row">
+              <button class="btn-action btn-approve" onclick="approveFix(${incidentId})">
+                ✓ Approve Fix
+              </button>
+              <button class="btn-action btn-reject" onclick="rejectFix(${incidentId})">
+                ✕ Reject Fix
+              </button>
+            </div>
+          ` : `
+            <div style="font-size:0.85rem; font-weight:600; color:var(--text-muted); text-align:center; padding:0.5rem; background:var(--bg-main); border-radius:var(--radius-sm);">
+              Fix action finalized (${fix.status.toUpperCase()})
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderVerificationCard(verif, status, resolvedAt) {
+      if (!verif && status !== 'verified') {
+        return `
+          <div class="card">
+            <div class="card-title">5. Post-Fix Verification & Resolution</div>
+            <p style="font-size:0.85rem; color:var(--text-muted)">Waiting for approved fix execution and automated health re-checks...</p>
+          </div>
+        `;
+      }
+
+      const isPassed = verif ? verif.passed : (status === 'verified');
+      const notes = verif ? verif.notes : "Service health verified 200 OK.";
+      const checkTime = verif ? new Date(verif.checked_at).toLocaleTimeString() : (resolvedAt ? new Date(resolvedAt).toLocaleTimeString() : '');
+
+      return `
+        <div class="card" style="border-color: ${isPassed ? 'rgba(16, 185, 129, 0.4)' : 'rgba(244, 63, 94, 0.4)'}">
+          <div class="card-title">
+            <div class="card-title-left">
+              <span>5. Post-Fix Verification & Resolution</span>
+            </div>
+            <span style="font-size:0.75rem; color:var(--text-muted);">${checkTime}</span>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:0.75rem;">
+            <span style="font-size:1.5rem;">${isPassed ? '✅' : '❌'}</span>
+            <div>
+              <div style="font-weight:800; font-size:1.1rem; color:${isPassed ? 'var(--accent-emerald)' : 'var(--accent-rose)'}">
+                ${isPassed ? 'VERIFICATION PASSED — INCIDENT RESOLVED' : 'VERIFICATION FAILED'}
+              </div>
+              <p style="font-size:0.85rem; color:var(--text-secondary); margin-top:0.25rem;">
+                ${escapeHtml(notes)}
+              </p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Action Handlers
+    async function approveFix(id) {
+      const apiUrl = getApiUrl();
+      try {
+        const res = await fetch(`${apiUrl}/incidents/${id}/approve`, { method: "POST" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        fetchIncidentDetail(id);
+        fetchIncidents();
+      } catch (err) {
+        alert("Failed to approve fix: " + err.message);
+      }
+    }
+
+    async function rejectFix(id) {
+      const apiUrl = getApiUrl();
+      try {
+        const res = await fetch(`${apiUrl}/incidents/${id}/reject`, { method: "POST" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        fetchIncidentDetail(id);
+        fetchIncidents();
+      } catch (err) {
+        alert("Failed to reject fix: " + err.message);
+      }
+    }
+
+    function escapeHtml(str) {
+      if (typeof str !== "string") return str;
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
