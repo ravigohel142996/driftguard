@@ -72,6 +72,3 @@ zerops:
       envVariables:
         PORT: 3000
       start: sh -c "cd services/web && node server.js"
-
-
-
