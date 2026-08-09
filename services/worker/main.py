@@ -130,6 +130,10 @@ def record_incident_and_evidence(
                 logger.info("[STATUS] Updated incident #%d status to 'diagnosing'", incident_id)
 
         conn.close()
+        
+        # Trigger Webhook
+        _send_webhook(f"🚨 **Incident Detected**: Service `{service_name}` is failing. DriftGuard AI is analyzing the root cause...")
+        
         return incident_id
     except Exception as exc:
         logger.error("[ERROR] Failed to write incident/evidence to DB: %s", exc)
@@ -168,6 +172,31 @@ def _update_incident_status(incident_id: int, status: str):
     except Exception as exc:
         logger.error("[ERROR] Failed to update status to '%s' for incident #%d: %s", status, incident_id, exc)
 
+def _get_setting(key: str, default: str = "") -> str:
+    """Helper to fetch a setting from the DB."""
+    try:
+        conn = get_connection()
+        with conn.cursor() as cur:
+            cur.execute("SELECT value FROM settings WHERE key = %s;", (key,))
+            row = cur.fetchone()
+            return row[0] if row else default
+    except Exception as exc:
+        logger.error("[ERROR] Failed to fetch setting '%s': %s", key, exc)
+        return default
+    finally:
+        if 'conn' in locals(): conn.close()
+
+def _send_webhook(message: str):
+    """Helper to send a Slack/Discord webhook."""
+    webhook_url = _get_setting("webhook_url")
+    if not webhook_url:
+        return
+    try:
+        httpx.post(webhook_url, json={"content": message}, timeout=5.0)
+        logger.info("[WEBHOOK] Sent notification to webhook")
+    except Exception as exc:
+        logger.error("[WEBHOOK ERROR] Failed to send webhook: %s", exc)
+
 
 async def run_claude_diagnosis(incident_id: int):
     """
@@ -203,8 +232,15 @@ async def run_claude_diagnosis(incident_id: int):
     # api_key = os.getenv("CLAUDE_API_KEY") ...
 
     async def _call_claude_api(extra_prompt: str = "") -> Optional[str]:
-        # MOCK RESPONSE for Demo
-        await asyncio.sleep(2) # Simulate AI thinking time
+        llm_api_key = _get_setting("LLM_API_KEY")
+        if llm_api_key:
+            # Here you would implement real LLM logic via REST (e.g. Gemini or Groq)
+            # For now, if they provide a key, we'll still mock it but log that we'd use it
+            logger.info("[AI] Real LLM API Key detected, but using mock for safety fallback.")
+            await asyncio.sleep(2)
+        else:
+            await asyncio.sleep(2) # Simulate AI thinking time
+            
         return """{
   "root_cause": "The simulated app encountered a synthetic chaos failure (HTTP 500) injected by the Chaos service.",
   "confidence": 0.95,
@@ -282,6 +318,12 @@ async def run_claude_diagnosis(incident_id: int):
                     (incident_id,)
                 )
                 logger.info("[STATUS] Updated incident #%d status to 'proposed'", incident_id)
+                
+                # Auto-approve logic
+                if _get_setting("auto_approve") == "true":
+                    cur.execute("UPDATE proposed_fixes SET status = 'approved' WHERE incident_id = %s;", (incident_id,))
+                    cur.execute("UPDATE incidents SET status = 'approved' WHERE id = %s;", (incident_id,))
+                    logger.info("[AUTO-APPROVE] Incident #%d automatically approved per settings.", incident_id)
 
         conn.close()
     except Exception as exc:
@@ -367,6 +409,8 @@ async def process_approved_incidents(client: httpx.AsyncClient):
                             (now, inc_id)
                         )
                         logger.info("[VERIFIED SUCCESS] Incident #%d verified! Status updated to 'verified', resolved_at set.", inc_id)
+                        
+                        _send_webhook(f"✅ **Incident Resolved**: Fix for incident #{inc_id} has been applied and successfully verified. Service is healthy!")
                     else:
                         # 4b. Failed verification: write verifications row & keep status 'approved'
                         cur.execute(

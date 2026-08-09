@@ -4,6 +4,7 @@ Exposes endpoints to simulate real failure scenarios (/trigger/env-break, /trigg
 reset state (/reset), and serve a monitored mock application (/simulated-app).
 """
 import logging
+import asyncio
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
@@ -61,6 +62,31 @@ def trigger_crash_loop(req: Optional[TriggerRequest] = None):
         "cause": cause
     }
 
+@app.post("/trigger/latency-spike")
+def trigger_latency_spike(req: Optional[TriggerRequest] = None):
+    cause = (req.cause if req and req.cause else "Database index missing causing slow queries and connection pool exhaustion")
+    state.failure_type = "latency_spike"
+    state.cause = cause
+    state.trigger_count = 0
+    logger.warning("Injected failure: latency-spike | Cause: %s", cause)
+    return {
+        "status": "failure_injected",
+        "failure_type": "latency_spike",
+        "cause": cause
+    }
+
+@app.post("/trigger/memory-leak")
+def trigger_memory_leak(req: Optional[TriggerRequest] = None):
+    cause = (req.cause if req and req.cause else "Memory leak in caching layer causing OOM kills")
+    state.failure_type = "memory_leak"
+    state.cause = cause
+    state.trigger_count = 0
+    logger.warning("Injected failure: memory-leak | Cause: %s", cause)
+    return {
+        "status": "failure_injected",
+        "failure_type": "memory_leak",
+        "cause": cause
+    }
 @app.post("/reset")
 def reset_chaos():
     previous_type = state.failure_type
@@ -73,7 +99,7 @@ def reset_chaos():
     }
 
 @app.get("/simulated-app")
-def simulated_app():
+async def simulated_app():
     if state.failure_type == "env_break":
         logger.error("[SIMULATED APP FAILURE] env-break active | Cause: %s", state.cause)
         return JSONResponse(
@@ -98,6 +124,28 @@ def simulated_app():
                 "error_details": "Internal Server Error: Service in crash-loop state. Process restarted multiple times."
             }
         )
+    elif state.failure_type == "latency_spike":
+        logger.error("[SIMULATED APP FAILURE] latency-spike active | Cause: %s", state.cause)
+        await asyncio.sleep(12)  # Exceeds the 10-second timeout of the worker client
+        return JSONResponse(
+            status_code=504,
+            content={
+                "status": "timeout",
+                "failure_type": "latency_spike",
+                "cause": state.cause,
+                "error_details": "Gateway Timeout: Upstream service did not respond in time."
+            }
+        )
+    elif state.failure_type == "memory_leak":
+        logger.error("[SIMULATED APP FAILURE] memory-leak active | Cause: %s", state.cause)
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unavailable",
+                "failure_type": "memory_leak",
+                "cause": state.cause,
+                "error_details": "Service Unavailable: Container was killed due to Out Of Memory (OOM) error."
+            }
+        )
 
     return {"status": "healthy"}
-

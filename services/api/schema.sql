@@ -78,3 +78,12 @@ CREATE TABLE IF NOT EXISTS verifications (
 );
 
 CREATE INDEX IF NOT EXISTS idx_verifications_incident_id ON verifications (incident_id);
+
+-- ----------------------------------------------------------------
+-- settings
+-- Global configuration options (e.g., auto_approve, webhook_url)
+-- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);

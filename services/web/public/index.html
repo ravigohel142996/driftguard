@@ -1086,5 +1086,38 @@
         .replace(/'/g, "&#039;");
     }
   </script>
+
+<!-- SETTINGS MODAL -->
+<div id="settingsModal" class="modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); padding:30px; border-radius:var(--radius-lg); width:400px; border:1px solid var(--border-highlight);">
+    <h2 style="margin-bottom:20px;">⚙️ Global Settings</h2>
+    
+    <div style="margin-bottom:20px;">
+      <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+        <input type="checkbox" id="autoApproveToggle" style="width:18px; height:18px;">
+        <strong>Auto-Pilot Mode (Auto-Approve Fixes)</strong>
+      </label>
+      <div style="font-size:12px; color:var(--text-secondary); margin-top:5px; margin-left:28px;">
+        If enabled, DriftGuard AI will automatically apply proposed fixes without waiting for human approval.
+      </div>
+    </div>
+
+    <div style="margin-bottom:20px;">
+      <label style="display:block; margin-bottom:5px; font-weight:bold;">Webhook URL (Slack/Discord)</label>
+      <input type="text" id="webhookUrlInput" placeholder="https://hooks.slack.com/..." style="width:100%; padding:10px; border-radius:var(--radius-sm); border:1px solid var(--border-color); background:var(--bg-main); color:white;">
+    </div>
+
+    <div style="margin-bottom:30px;">
+      <label style="display:block; margin-bottom:5px; font-weight:bold;">LLM API Key (Gemini/Groq)</label>
+      <input type="password" id="llmApiKeyInput" placeholder="sk-..." style="width:100%; padding:10px; border-radius:var(--radius-sm); border:1px solid var(--border-color); background:var(--bg-main); color:white;">
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; gap:10px;">
+      <button class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSettings()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>

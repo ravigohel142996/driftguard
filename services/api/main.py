@@ -13,6 +13,8 @@ from psycopg2.extras import RealDictCursor
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+import httpx
 
 from contextlib import asynccontextmanager
 
@@ -274,3 +276,95 @@ def reject_incident(incident_id: int):
         conn.close()
 
     return {"status": "rejected", "incident_id": incident_id, "message": f"Incident #{incident_id} rejected"}
+
+
+class SettingPayload(BaseModel):
+    key: str
+    value: str
+
+@app.get("/settings")
+def get_settings():
+    """Returns all settings."""
+    try:
+        conn = get_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT key, value FROM settings;")
+            rows = cur.fetchall()
+            return {row["key"]: row["value"] for row in rows}
+    except Exception as exc:
+        logger.error("Query error in get_settings: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        if 'conn' in locals(): conn.close()
+
+@app.post("/settings")
+def update_setting(payload: SettingPayload):
+    """Updates a setting."""
+    try:
+        conn = get_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO settings (key, value) VALUES (%s, %s) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;",
+                    (payload.key, payload.value)
+                )
+        return {"status": "ok", "key": payload.key}
+    except Exception as exc:
+        logger.error("Query error in update_setting: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        if 'conn' in locals(): conn.close()
+
+@app.get("/metrics")
+def get_metrics():
+    """Returns incident metrics like MTTR and total incidents."""
+    try:
+        conn = get_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Total incidents
+            cur.execute("SELECT COUNT(*) as count FROM incidents;")
+            total_incidents = cur.fetchone()["count"]
+
+            # AI Success rate (verified / total approved/verified/rejected)
+            cur.execute("SELECT COUNT(*) as count FROM incidents WHERE status = 'verified';")
+            verified = cur.fetchone()["count"]
+
+            cur.execute("SELECT COUNT(*) as count FROM incidents WHERE status IN ('verified', 'rejected');")
+            resolved = cur.fetchone()["count"]
+            
+            ai_success_rate = (verified / resolved * 100) if resolved > 0 else 0
+
+            # MTTR (Mean Time To Recovery in seconds)
+            cur.execute(
+                "SELECT AVG(EXTRACT(EPOCH FROM (resolved_at - detected_at))) as mttr "
+                "FROM incidents WHERE status = 'verified' AND resolved_at IS NOT NULL;"
+            )
+            mttr_row = cur.fetchone()
+            mttr_seconds = mttr_row["mttr"] if mttr_row and mttr_row["mttr"] is not None else 0
+
+            return {
+                "total_incidents": total_incidents,
+                "ai_success_rate": round(ai_success_rate, 2),
+                "mttr_seconds": round(mttr_seconds, 2)
+            }
+    except Exception as exc:
+        logger.error("Query error in get_metrics: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        if 'conn' in locals(): conn.close()
+
+@app.post("/chaos/trigger/{scenario}")
+async def trigger_chaos(scenario: str):
+    """Proxies chaos trigger requests from the public UI to the internal chaos service."""
+    if scenario not in ["env-break", "crash-loop", "latency-spike", "memory-leak"]:
+        raise HTTPException(status_code=400, detail="Invalid chaos scenario")
+        
+    try:
+        async with httpx.AsyncClient() as client:
+            res = await client.post(f"http://chaos:8002/trigger/{scenario}", timeout=10.0)
+            if res.status_code != 200:
+                raise HTTPException(status_code=res.status_code, detail="Chaos service returned error")
+            return res.json()
+    except Exception as exc:
+        logger.error("Error contacting chaos service: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
