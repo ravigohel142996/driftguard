@@ -4,7 +4,7 @@ zerops:
     build:
       base: python@3.11
       buildCommands:
-        - cd services/api && pip install --target=.dependency -r requirements.txt
+        - cd services/api && rm -rf .dependency && pip install --target=.dependency -r requirements.txt
       deployFiles:
         - ./
     run:
@@ -23,7 +23,7 @@ zerops:
     build:
       base: python@3.11
       buildCommands:
-        - cd services/worker && pip install --target=.dependency -r requirements.txt
+        - cd services/worker && rm -rf .dependency && pip install --target=.dependency -r requirements.txt
       deployFiles:
         - ./
     run:
@@ -43,7 +43,7 @@ zerops:
     build:
       base: python@3.11
       buildCommands:
-        - cd services/chaos && pip install --target=.dependency -r requirements.txt
+        - cd services/chaos && rm -rf .dependency && pip install --target=.dependency -r requirements.txt
       deployFiles:
         - ./
     run:
